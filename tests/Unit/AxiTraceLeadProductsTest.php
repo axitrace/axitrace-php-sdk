@@ -137,6 +137,32 @@ final class AxiTraceLeadProductsTest extends TestCase
         self::assertSame(['message' => ['nested' => true]], $body['params']);
     }
 
+    public function testSetUserIdReachesFormSubmitAndTransaction(): void
+    {
+        // form.submit and transaction keep the visitor ID in client.customId
+        // and bypass track(), so setUserId() was silently dropped and the
+        // visitor ID became the event's user_id (Meta external_id).
+        $axiTrace = $this->createAxiTrace();
+        $axiTrace->setUserId('user@example.com');
+        $axiTrace->formSubmit('contact-form', ['email' => 'user@example.com']);
+        $axiTrace->transaction('ORDER-1', 10.0, 10.0, 'USD', 'CARD', [
+            ['sku' => 'SKU-1', 'name' => 'Product 1', 'finalUnitPrice' => 10.0, 'quantity' => 1],
+        ]);
+
+        foreach ($this->sentBodies() as $sent) {
+            $body = json_decode($sent, true);
+            self::assertSame('user@example.com', $body['user_id']);
+            self::assertSame('visitor-1', $body['client']['customId']);
+        }
+    }
+
+    public function testNoUserIdLeavesFormSubmitWithoutOne(): void
+    {
+        $this->createAxiTrace()->formSubmit('contact-form', ['email' => 'user@example.com']);
+
+        self::assertArrayNotHasKey('user_id', json_decode($this->sentBodies()[0], true));
+    }
+
     private function createAxiTrace(): AxiTrace
     {
         $this->requestHistory = [];

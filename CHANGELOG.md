@@ -3,6 +3,17 @@
 All notable changes to the AxiTrace PHP SDK are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.1]
+
+### Fixed
+
+- `formSubmit()` and `transaction()` now send the user ID set with `setUserId()` (or
+  `withContext()`) as a root `user_id`. Both helpers bypass `track()`, so the value was dropped
+  and the visitor ID in `client.customId` became the event's user ID - the Meta Conversions API
+  `external_id` - instead of the user you identified. `client.customId` still carries the
+  visitor ID, so the event keeps joining the browsing history. Needs the ingestion API that
+  reads the root `user_id` on `/v1/form/submit` and `/v1/transaction`; an older one ignores it.
+
 ## [1.12.0]
 
 ### Added

@@ -1304,6 +1304,8 @@ class AxiTrace
             $event->setClientCustomId($clientId);
         }
 
+        $this->applyUserId($event);
+
         // Set session ID from cookie (CRITICAL: This enables profile matching across SDKs)
         $sessionId = $this->getSessionId();
         if ($sessionId !== null) {
@@ -1660,6 +1662,8 @@ class AxiTrace
             $event->setClientEmail($formData['email']);
         }
 
+        $this->applyUserId($event);
+
         $sessionId = $this->getSessionId();
         if ($sessionId !== null) {
             $event->setSessionId($sessionId);
@@ -1859,6 +1863,20 @@ class AxiTrace
         unset($params['value'], $params['currency']);
 
         return $value;
+    }
+
+    /**
+     * The user ID set with setUserId() (or withContext()) on an event that
+     * keeps the visitor ID in its client block (form.submit, transaction), so
+     * it is not lost: those events bypass track() and applyIdentifiers().
+     *
+     * @param EventInterface $event
+     */
+    private function applyUserId(EventInterface $event): void
+    {
+        if ($this->userId !== null && method_exists($event, 'getUserId') && $event->getUserId() === null) {
+            $event->setUserId($this->userId);
+        }
     }
 
     /**

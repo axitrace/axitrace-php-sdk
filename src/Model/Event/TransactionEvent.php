@@ -740,6 +740,11 @@ class TransactionEvent extends AbstractEvent
             'products' => $this->products,
         ];
 
+        // The caller's own user ID (see FormSubmitEvent::toArray()).
+        if ($this->userId !== null) {
+            $data['user_id'] = $this->userId;
+        }
+
         // Session ID for cross-SDK profile matching (links PHP SDK to JS SDK profile)
         if ($this->sessionId !== null) {
             $data['sessionId'] = $this->sessionId;

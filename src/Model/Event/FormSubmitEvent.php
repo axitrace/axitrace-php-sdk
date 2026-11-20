@@ -223,6 +223,12 @@ class FormSubmitEvent extends AbstractEvent
             'params' => array_merge($this->formParams, $this->params),
         ];
 
+        // The caller's own user ID. client.customId is the visitor ID, so
+        // without this the visitor ID became the event's user_id.
+        if ($this->userId !== null) {
+            $data['user_id'] = $this->userId;
+        }
+
         if ($this->sessionId !== null) {
             $data['sessionId'] = $this->sessionId;
         }
