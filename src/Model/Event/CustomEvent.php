@@ -111,7 +111,10 @@ final class CustomEvent extends AbstractEvent
         $payload = [
             'event_name' => $this->key,
             'event_id' => $this->getEventId(),
-            'properties' => $this->properties,
+            // An empty PHP array encodes as `[]`, which the ingestion's
+            // properties object rejected with a 400 up to 2026-11-27: an
+            // event without properties is sent as `{}`.
+            'properties' => $this->properties === [] ? new \stdClass() : $this->properties,
         ];
 
         if ($this->value !== null) {

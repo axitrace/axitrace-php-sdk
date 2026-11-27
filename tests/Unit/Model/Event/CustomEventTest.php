@@ -125,4 +125,14 @@ final class CustomEventTest extends TestCase
 
         $event->validate();
     }
+
+    public function testEventWithoutPropertiesSendsAnEmptyJsonObject(): void
+    {
+        $event = new CustomEvent('email_verified', [], eventId: 'email_verified-153');
+        $event->setClientId('visitor-1');
+
+        $json = json_encode($event->toArray(), JSON_THROW_ON_ERROR);
+
+        self::assertStringContainsString('"properties":{}', $json, 'an empty PHP array would encode as [] and the ingestion rejected it with a 400');
+    }
 }

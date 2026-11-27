@@ -3,6 +3,16 @@
 All notable changes to the AxiTrace PHP SDK are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.2]
+
+### Fixed
+
+- A `CustomEvent` without properties now sends `"properties":{}` instead of `"properties":[]`.
+  PHP encodes an empty array as a JSON array, and the ingestion API rejected the event with
+  `400 Bad request` (`cannot unmarshal array`), so such an event was never recorded. The
+  ingestion API accepts `[]` from 2026-11-27 as well, so older SDK releases recover without
+  an upgrade.
+
 ## [1.12.1]
 
 ### Fixed

@@ -24,7 +24,7 @@ class Config
     /**
      * SDK version.
      */
-    public const SDK_VERSION = '1.12.1';
+    public const SDK_VERSION = '1.12.2';
 
     /**
      * @var string
