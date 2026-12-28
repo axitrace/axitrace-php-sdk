@@ -11,8 +11,8 @@ use AxiTrace\Model\Product;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Profit tracking fields of /v1/transaction: tax, shipping, taxesIncluded, costs and the
- * per-product unitCost and externalId.
+ * Profit tracking fields of /v1/transaction: tax, shipping, taxesIncluded, the value
+ * basis fields, costs and the per-product unitCost and externalId.
  */
 class TransactionEventCostFieldsTest extends TestCase
 {
@@ -110,6 +110,48 @@ class TransactionEventCostFieldsTest extends TestCase
         $this->assertFalse($event->toArray()['taxesIncluded']);
     }
 
+    public function testValueBasisFieldsSerialiseWithTheContractNames(): void
+    {
+        $event = $this->createEvent();
+        $event->setValueBasis(TransactionEvent::VALUE_BASIS_NET_EXCL_SHIPPING)
+            ->setLinePriceBasis(TransactionEvent::LINE_PRICE_BASIS_GROSS)
+            ->setGrossTotal(73.9)
+            ->setShippingNet(0.0);
+
+        $data = $event->toArray();
+
+        $this->assertSame('net_excl_shipping', $data['valueBasis']);
+        $this->assertSame('gross', $data['linePriceBasis']);
+        $this->assertSame(73.9, $data['grossTotal']);
+        $this->assertSame(0.0, $data['shippingNet']);
+    }
+
+    /**
+     * The values POST /v1/transaction accepts; any other is answered 400.
+     *
+     * @dataProvider valueBasisProvider
+     */
+    public function testEveryValueBasisOfTheApiIsAccepted(string $constant, string $wireValue): void
+    {
+        $event = $this->createEvent();
+        $event->setValueBasis($constant);
+
+        $this->assertSame($wireValue, $event->toArray()['valueBasis']);
+    }
+
+    /**
+     * @return array<int, array{0: string, 1: string}>
+     */
+    public function valueBasisProvider(): array
+    {
+        return [
+            [TransactionEvent::VALUE_BASIS_GROSS_TOTAL, 'gross_total'],
+            [TransactionEvent::VALUE_BASIS_GROSS_EXCL_SHIPPING, 'gross_excl_shipping'],
+            [TransactionEvent::VALUE_BASIS_NET_TOTAL, 'net_total'],
+            [TransactionEvent::VALUE_BASIS_NET_EXCL_SHIPPING, 'net_excl_shipping'],
+        ];
+    }
+
     public function testOnlyTheCostsThatAreSetAreSent(): void
     {
         $event = $this->createEvent();
@@ -181,6 +223,18 @@ class TransactionEventCostFieldsTest extends TestCase
             'negative shipping' => [static function (TransactionEvent $e): void {
                 $e->setShipping(-0.01);
             }, 'shipping'],
+            'unknown value basis' => [static function (TransactionEvent $e): void {
+                $e->setValueBasis('net');
+            }, 'valueBasis'],
+            'unknown line price basis' => [static function (TransactionEvent $e): void {
+                $e->setLinePriceBasis('net_total');
+            }, 'linePriceBasis'],
+            'negative gross total' => [static function (TransactionEvent $e): void {
+                $e->setGrossTotal(-0.01);
+            }, 'grossTotal'],
+            'negative net shipping' => [static function (TransactionEvent $e): void {
+                $e->setShippingNet(-1.0);
+            }, 'shippingNet'],
             'negative cost' => [static function (TransactionEvent $e): void {
                 $e->setCosts(-3.0);
             }, 'costs.shipping'],

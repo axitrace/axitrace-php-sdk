@@ -706,6 +706,31 @@ $axiTrace->track($event);
 - `unitCost` and `externalId` travel only with a transaction. `Product::toArray()`, used by cart
   and catalog events, never includes them.
 
+### Revenue without tax or without shipping
+
+AxiTrace reads the revenue as what the buyer paid, tax and shipping included. If your revenue is
+another amount, say which one, and profit is calculated from the restored order value (SDK 1.13.0+).
+Revenue in reports and ROAS stays the amount you send.
+
+```php
+// Goods 66.00 with tax (62.45 without), shipping 7.90 with tax (7.31 without), tax 4.14 in total
+$event = TransactionEvent::create($orderId, 62.45, 62.45, 'EUR', 'CARD');
+$event->setValueBasis(TransactionEvent::VALUE_BASIS_NET_EXCL_SHIPPING) // the revenue: goods without tax
+      ->setTax(4.14)
+      ->setShipping(7.90)
+      // Optional, more exact than what AxiTrace derives from the fields above:
+      ->setGrossTotal(73.90)       // what the buyer paid
+      ->setShippingNet(7.31)       // shipping without tax, sent together with setShipping()
+      ->setLinePriceBasis(TransactionEvent::LINE_PRICE_BASIS_GROSS); // product prices include tax
+```
+
+| Constant | The revenue is |
+|----------|----------------|
+| `VALUE_BASIS_GROSS_TOTAL` (default) | everything the buyer paid |
+| `VALUE_BASIS_GROSS_EXCL_SHIPPING` | goods with tax, without shipping |
+| `VALUE_BASIS_NET_TOTAL` | goods and shipping, without tax |
+| `VALUE_BASIS_NET_EXCL_SHIPPING` | goods only, without tax |
+
 ### Refunds and cancellations
 
 Send a refund or a cancellation of an order you sent before. It reduces that order's profit and

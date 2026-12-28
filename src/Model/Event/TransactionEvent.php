@@ -24,6 +24,27 @@ class TransactionEvent extends AbstractEvent
     public const SOURCE_MOBILE = 'MOBILE';
     public const SOURCE_DESKTOP = 'DESKTOP';
 
+    /** The revenue is what the buyer paid: tax and shipping included. */
+    public const VALUE_BASIS_GROSS_TOTAL = 'gross_total';
+    /** The revenue includes tax, shipping is left out. */
+    public const VALUE_BASIS_GROSS_EXCL_SHIPPING = 'gross_excl_shipping';
+    /** The revenue is without tax, net shipping is included. */
+    public const VALUE_BASIS_NET_TOTAL = 'net_total';
+    /** The revenue is the goods only: tax and shipping are left out. */
+    public const VALUE_BASIS_NET_EXCL_SHIPPING = 'net_excl_shipping';
+
+    public const LINE_PRICE_BASIS_GROSS = 'gross';
+    public const LINE_PRICE_BASIS_NET = 'net';
+
+    private const VALUE_BASES = [
+        self::VALUE_BASIS_GROSS_TOTAL,
+        self::VALUE_BASIS_GROSS_EXCL_SHIPPING,
+        self::VALUE_BASIS_NET_TOTAL,
+        self::VALUE_BASIS_NET_EXCL_SHIPPING,
+    ];
+
+    private const LINE_PRICE_BASES = [self::LINE_PRICE_BASIS_GROSS, self::LINE_PRICE_BASIS_NET];
+
     /**
      * @var string
      */
@@ -112,6 +133,26 @@ class TransactionEvent extends AbstractEvent
      * Whether the revenue and product prices include tax. Null: not sent.
      */
     private ?bool $taxesIncluded = null;
+
+    /**
+     * Which amount of the order the revenue is (VALUE_BASIS_*). Null: not sent.
+     */
+    private ?string $valueBasis = null;
+
+    /**
+     * Whether the product prices include tax (LINE_PRICE_BASIS_*). Null: not sent.
+     */
+    private ?string $linePriceBasis = null;
+
+    /**
+     * What the buyer paid, tax and shipping included, in the revenue currency. Null: not sent.
+     */
+    private ?float $grossTotal = null;
+
+    /**
+     * Shipping charged to the buyer without tax, in the revenue currency. Null: not sent.
+     */
+    private ?float $shippingNet = null;
 
     /**
      * Order-level costs the merchant pays (profit tracking), keyed by the API field name
@@ -443,6 +484,22 @@ class TransactionEvent extends AbstractEvent
     }
 
     /**
+     * @param string $value
+     * @param array<int, string> $allowed
+     * @param string $field
+     * @throws ValidationException
+     */
+    private static function assertOneOf(string $value, array $allowed, string $field): void
+    {
+        if (!in_array($value, $allowed, true)) {
+            throw new ValidationException(
+                sprintf('Invalid %s: expected one of %s, got "%s".', $field, implode(', ', $allowed), $value),
+                400
+            );
+        }
+    }
+
+    /**
      * Set the total tax of the order, in the revenue currency.
      *
      * @param float $tax
@@ -482,6 +539,67 @@ class TransactionEvent extends AbstractEvent
     public function setTaxesIncluded(bool $taxesIncluded): self
     {
         $this->taxesIncluded = $taxesIncluded;
+        return $this;
+    }
+
+    /**
+     * Say which amount of the order the revenue is, so profit tracking can restore what the
+     * buyer paid. Not sent: the revenue is read as the gross total.
+     *
+     * It changes profit only. Revenue in reports and ROAS stays the amount you send.
+     *
+     * @param string $valueBasis One of the VALUE_BASIS_* constants
+     * @return self
+     * @throws ValidationException If the value is not one of them.
+     */
+    public function setValueBasis(string $valueBasis): self
+    {
+        self::assertOneOf($valueBasis, self::VALUE_BASES, 'valueBasis');
+        $this->valueBasis = $valueBasis;
+        return $this;
+    }
+
+    /**
+     * Say whether the product prices include tax, when that differs from what
+     * setTaxesIncluded() says about the order.
+     *
+     * @param string $linePriceBasis LINE_PRICE_BASIS_GROSS or LINE_PRICE_BASIS_NET
+     * @return self
+     * @throws ValidationException If the value is neither of them.
+     */
+    public function setLinePriceBasis(string $linePriceBasis): self
+    {
+        self::assertOneOf($linePriceBasis, self::LINE_PRICE_BASES, 'linePriceBasis');
+        $this->linePriceBasis = $linePriceBasis;
+        return $this;
+    }
+
+    /**
+     * Set what the buyer paid, tax and shipping included, in the revenue currency.
+     *
+     * @param float $grossTotal
+     * @return self
+     * @throws ValidationException If the amount is negative.
+     */
+    public function setGrossTotal(float $grossTotal): self
+    {
+        self::assertNonNegative($grossTotal, 'grossTotal');
+        $this->grossTotal = $grossTotal;
+        return $this;
+    }
+
+    /**
+     * Set the shipping charged to the buyer without tax, in the revenue currency. Send it
+     * together with setShipping(), the same shipping with tax.
+     *
+     * @param float $shippingNet
+     * @return self
+     * @throws ValidationException If the amount is negative.
+     */
+    public function setShippingNet(float $shippingNet): self
+    {
+        self::assertNonNegative($shippingNet, 'shippingNet');
+        $this->shippingNet = $shippingNet;
         return $this;
     }
 
@@ -792,6 +910,22 @@ class TransactionEvent extends AbstractEvent
 
         if ($this->taxesIncluded !== null) {
             $data['taxesIncluded'] = $this->taxesIncluded;
+        }
+
+        if ($this->valueBasis !== null) {
+            $data['valueBasis'] = $this->valueBasis;
+        }
+
+        if ($this->linePriceBasis !== null) {
+            $data['linePriceBasis'] = $this->linePriceBasis;
+        }
+
+        if ($this->grossTotal !== null) {
+            $data['grossTotal'] = $this->grossTotal;
+        }
+
+        if ($this->shippingNet !== null) {
+            $data['shippingNet'] = $this->shippingNet;
         }
 
         if ($this->costs !== []) {

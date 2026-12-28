@@ -3,6 +3,18 @@
 All notable changes to the AxiTrace PHP SDK are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0]
+
+### Added
+
+- Value basis fields on `TransactionEvent`, for a shop whose revenue is not what the buyer paid:
+  `setValueBasis()` (`VALUE_BASIS_*`: which amount the revenue is), `setLinePriceBasis()`
+  (`LINE_PRICE_BASIS_*`: whether product prices include tax), `setGrossTotal()` (what the buyer
+  paid) and `setShippingNet()` (shipping without tax, sent together with `setShipping()`). They
+  are sent as `valueBasis`, `linePriceBasis`, `grossTotal` and `shippingNet`, and profit tracking
+  restores the order value from them. Revenue in reports and ROAS stays the amount you send. Each
+  is sent only when set; an unknown value or a negative amount throws `ValidationException`.
+
 ## [1.12.2]
 
 ### Fixed
